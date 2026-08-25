@@ -16,7 +16,7 @@
 빨간색 박스가 본인이 직접 구현한 나사 분해·재체결 FSM과 셀 판정 로직(`GripCellNode`), 파란색 박스가 팀이 함께 구현한 이송·커버·CNN·UI 파트다. (팀이 발표 때 그린 원본 다이어그램은 `D-2_system_architecture.png`/`D-2_flowchart.png`로 남겨뒀고, 아래 다이어그램은 그 구조를 실제 코드 기준으로 다시 그린 것이다 — 원본에는 "CNN 검사 planned"로 표시돼 있었지만 실제로는 구현·연동까지 완료된 상태라 그 부분을 바로잡았다.)
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'fontFamily': 'Apple SD Gothic Neo, Malgun Gothic, sans-serif', 'fontSize': '14px', 'primaryTextColor': '#1a1a1a', 'lineColor': '#555555'}, 'flowchart': {'curve': 'basis', 'htmlLabels': true}}}%%
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': 'Apple SD Gothic Neo, Malgun Gothic, sans-serif', 'fontSize': '14px', 'primaryTextColor': '#1a1a1a', 'lineColor': '#555555'}, 'flowchart': {'curve': 'basis', 'htmlLabels': true}}}%%
 flowchart LR
     classDef own fill:#FDECEC,stroke:#C24343,stroke-width:1.6px,color:#611E1E,rx:8,ry:8;
     classDef team fill:#EAF2FB,stroke:#3B6EA5,stroke-width:1.2px,color:#12314F,rx:8,ry:8;
@@ -64,7 +64,7 @@ flowchart LR
 ### A. 배터리 팩 처리 전체 흐름
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#ffffff', 'primaryBorderColor': '#000000', 'primaryTextColor': '#000000', 'lineColor': '#000000', 'edgeLabelBackground':'#ffffff'}, 'flowchart': {'curve': 'linear'}}}%%
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ffffff', 'primaryBorderColor': '#000000', 'primaryTextColor': '#000000', 'lineColor': '#000000', 'edgeLabelBackground':'#ffffff'}, 'flowchart': {'curve': 'linear'}}}%%
 flowchart TD
     classDef proc fill:#ffffff,stroke:#000000,stroke-width:1.4px,color:#000000;
     classDef term fill:#000000,stroke:#000000,stroke-width:1.4px,color:#ffffff;
@@ -91,7 +91,7 @@ flowchart TD
 전압 측정과 CNN 외형 검사를 모두 통과해야 새 케이스에 적재되고, 하나라도 실패하면 바닥으로 폐기된다.
 
 ```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#ffffff', 'primaryBorderColor': '#000000', 'primaryTextColor': '#000000', 'lineColor': '#000000', 'edgeLabelBackground':'#ffffff'}, 'flowchart': {'curve': 'linear'}}}%%
+%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ffffff', 'primaryBorderColor': '#000000', 'primaryTextColor': '#000000', 'lineColor': '#000000', 'edgeLabelBackground':'#ffffff'}, 'flowchart': {'curve': 'linear'}}}%%
 flowchart TD
     classDef proc fill:#ffffff,stroke:#000000,stroke-width:1.4px,color:#000000;
     classDef dec fill:#ffffff,stroke:#000000,stroke-width:1.4px,color:#000000;
