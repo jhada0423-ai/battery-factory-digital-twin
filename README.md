@@ -2,8 +2,6 @@
 
 > Isaac Sim 디지털 트윈 환경에서 M0609 협동로봇 다수가 컨베이어로 투입된 폐배터리를 나사 분해, 뚜껑 개방, 셀 추출·검사, 정상 셀 재조립까지 순차 처리하는 배터리 재제조 자동화 시스템 (5인 팀 프로젝트, 2026.07.30~2026.08.12)
 
-![System Architecture](D-2_system_architecture.png)
-
 ## Key Features
 
 - **다중 M0609 로봇 오케스트레이션**: VG10 흡착 그리퍼, RG2 그리퍼, 스크류드라이버 엔드이펙터를 각각 장착한 M0609 로봇들이 std_srvs/Trigger 서비스 체인으로 하나의 공정을 순차 수행
@@ -13,82 +11,21 @@
 
 ## System Architecture
 
-빨간색 박스가 본인이 직접 구현한 나사 분해·재체결 FSM과 셀 판정 로직(`GripCellNode`), 파란색 박스가 팀이 함께 구현한 이송·커버·CNN·UI 파트다. (팀이 발표 때 그린 원본 다이어그램은 `D-2_system_architecture.png`/`D-2_flowchart.png`로 남겨뒀고, 아래 다이어그램은 그 구조를 실제 코드 기준으로 다시 그린 것이다 — 원본에는 "CNN 검사 planned"로 표시돼 있었지만 실제로는 구현·연동까지 완료된 상태라 그 부분을 바로잡았다.)
+팀이 발표 때 그린 원본 공정 라인 다이어그램이다. 5단계(폐 배터리 입고 → 팩 분해 → 나사 탈거 → 셀 품질 검사 → 팩 재조립)를 M0609 로봇 3대(VG10 ×2, RG2 그리퍼)가 순차로 처리하며, 셀 검사 결과에 따라 재사용/폐기가 갈린다. 이 중 **나사 탈거(분해·재체결)와 셀 품질 검사·판정 로직은 본인이 직접 구현**했고, 나머지 이송·팩 재조립 파트는 팀원이 구현했다.
 
-```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'fontFamily': 'Apple SD Gothic Neo, Malgun Gothic, sans-serif', 'fontSize': '14px', 'primaryTextColor': '#1a1a1a', 'lineColor': '#555555'}, 'flowchart': {'curve': 'basis', 'htmlLabels': true}}}%%
-flowchart LR
-    classDef own fill:#FDECEC,stroke:#C24343,stroke-width:1.6px,color:#611E1E,rx:8,ry:8;
-    classDef team fill:#EAF2FB,stroke:#3B6EA5,stroke-width:1.2px,color:#12314F,rx:8,ry:8;
-    classDef infra fill:#F1F1F1,stroke:#5A5A5A,stroke-width:1.2px,color:#2B2B2B,rx:8,ry:8;
-
-    subgraph SIM[" 🖥️  main.py · Isaac Sim / ROS2 단일 프로세스 "]
-        direction TB
-        ORCH["🧩 BatteryFactoryTask + 오케스트레이션<br/>rclpy.spin_once() · world.step()<br/>(본인이 9개 노드를 서비스체인으로 통합)"]:::own
-
-        subgraph TRANSPORT[" 이송 (팀 협업) "]
-            direction LR
-            VGP["VG10PalletNode"]:::team
-            VGW["VG10WorktableNode"]:::team
-            VGO["VG10OutfeedNode<br/>(TODO)"]:::team
-        end
-
-        subgraph DISASSEMBLE[" 분해·검수 (본인 직접 구현) "]
-            direction LR
-            SCREW1["ScrewDisassemblyNode<br/>나사 분해 FSM"]:::own
-            COVER1["BatteryCoverDropNode"]:::team
-            GRIP["GripCellNode<br/>셀 추출 · 전압/CNN 판정"]:::own
-        end
-
-        subgraph REASSEMBLE[" 재조립 (팀 협업) "]
-            direction LR
-            COVER2["SuctionCoverCloseNode"]:::team
-            SCREW2["ScrewTighteningNode<br/>나사 재체결 FSM"]:::own
-            OUTFEED["CaseOutfeedNode"]:::team
-        end
-    end
-
-    CNN["🧠 CNN 외관 검사 노드<br/>cell_inspection_node.py<br/>(별도 프로세스, ResNet-34)"]:::team
-    RUNTIME["🦾 M0609 + VG10/RG2<br/>RMPFlow · USD Stage/PhysX"]:::infra
-    UI["📊 Web UI (읽기 전용)<br/>/rosout 구독 · Three.js"]:::team
-
-    ORCH --> VGP --> VGW --> SCREW1 --> COVER1 --> GRIP
-    GRIP -->|"/inspect_cell (Trigger)"| CNN
-    GRIP --> COVER2 --> SCREW2 --> OUTFEED
-    ORCH -.->|"공유"| RUNTIME
-    ORCH -.->|"/rosout 로그"| UI
-```
+![System Architecture](battery_architecture.png)
 
 ## 동작 플로우
 
-### A. 배터리 팩 처리 전체 흐름
+### A. 시스템 실행 · 전체 공정 흐름
 
-```mermaid
-%%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ffffff', 'primaryBorderColor': '#000000', 'primaryTextColor': '#000000', 'lineColor': '#000000', 'edgeLabelBackground':'#ffffff'}, 'flowchart': {'curve': 'linear'}}}%%
-flowchart TD
-    classDef proc fill:#ffffff,stroke:#000000,stroke-width:1.4px,color:#000000;
-    classDef term fill:#000000,stroke:#000000,stroke-width:1.4px,color:#ffffff;
-    classDef own fill:#f2f2f2,stroke:#000000,stroke-width:1.4px,color:#000000;
+팀 발표 자료의 원본 플로우차트다. Isaac Sim 시뮬레이션(MSI PC①)과 UI 모니터링(MSI PC②)이 ROS2 DDS로 통신하며, 배터리 투입부터 완성 배터리 출고까지의 9단계 공정과 실시간 로그 파이프라인을 보여준다.
 
-    START(["배터리 팩 파레트 대기"]):::term
-    P1["① VG10PalletNode<br/>파레트 → 컨베이어<br/>/vg10_pallet/run_pallet_to_conveyor"]:::proc
-    P2["② 컨베이어 게이트 감지<br/>bbox 겹침 시 16초 정지"]:::proc
-    P3["③ VG10WorktableNode<br/>컨베이어 → 작업대<br/>/vg10_worktable/run_pick_place"]:::proc
-    P4["④ ScrewDisassemblyNode<br/>나사 4개 분해 FSM<br/>/start_screw_process"]:::own
-    P5["⑤ BatteryCoverDropNode<br/>커버·구케이스 분리·폐기<br/>/start_battery_cover_drop"]:::proc
-    P6["⑥ GripCellNode<br/>셀 4개 추출·검사·분류<br/>(상세 · 플로우 B)"]:::own
-    P7["⑦ 빈 구케이스 폐기<br/>+ 예비 케이스 교체"]:::own
-    P8["⑧ SuctionCoverCloseNode<br/>새 커버 장착<br/>/suction_cover_close"]:::proc
-    P9["⑨ ScrewTighteningNode<br/>나사 4개 재체결 FSM<br/>/start_screw_tightening"]:::own
-    P10["⑩ CaseOutfeedNode<br/>완성 팩 반출"]:::proc
-    END(["다음 배터리 대기"]):::term
-
-    START --> P1 --> P2 --> P3 --> P4 --> P5 --> P6 --> P7 --> P8 --> P9 --> P10 --> END
-```
+![동작 플로우](battery_flowchart.png)
 
 ### B. 셀 단위 검사·분류 상세 (본인 구현 핵심 로직)
 
-전압 측정과 CNN 외형 검사를 모두 통과해야 새 케이스에 적재되고, 하나라도 실패하면 바닥으로 폐기된다.
+위 전체 플로우 중 ⑤ 셀 분리·전압 검사 단계를 본인이 실제 구현한 코드 기준으로 더 자세히 그리면 다음과 같다 — 전압 측정과 CNN 외형 검사를 모두 통과해야 새 케이스에 적재되고, 하나라도 실패하면 바닥으로 폐기된다.
 
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': {'background': '#ffffff', 'primaryColor': '#ffffff', 'primaryBorderColor': '#000000', 'primaryTextColor': '#000000', 'lineColor': '#000000', 'edgeLabelBackground':'#ffffff'}, 'flowchart': {'curve': 'linear'}}}%%
